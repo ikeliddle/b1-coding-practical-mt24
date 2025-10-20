@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import numpy as np
 import matplotlib.pyplot as plt
 from .terrain import generate_reference_and_limits
+import os
+import pandas as _pd
 
 class Submarine:
     def __init__(self):
@@ -76,7 +78,29 @@ class Mission:
     @classmethod
     def from_csv(cls, file_name: str):
         # You are required to implement this method
-        pass
+        if not os.path.exists(file_name):
+            raise FileNotFoundError(f"Mission CSV file not found: {file_name}")
+
+        df = _pd.read_csv(file_name)
+
+        required = [
+            'reference',
+            'cave_height',
+            'cave_depth'
+        ]
+
+        for col in required:
+            if col not in df.columns:
+                raise ValueError(f"Required column '{col}' not found in {file_name}")
+
+        ref = df['reference'].to_numpy(dtype=float)
+        ch = df['cave_height'].to_numpy(dtype=float)
+        cd = df['cave_depth'].to_numpy(dtype=float)
+
+        if not (len(ref) == len(ch) == len(cd)):
+            raise ValueError("Columns in mission CSV must have the same length")
+
+        return cls(ref, ch, cd)
 
 
 class ClosedLoop:
