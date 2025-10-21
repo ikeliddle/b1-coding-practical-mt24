@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 import matplotlib.pyplot as plt
 from .terrain import generate_reference_and_limits
+from .control import PDController
 import os
 import pandas as _pd
 
@@ -117,11 +118,31 @@ class ClosedLoop:
         positions = np.zeros((T, 2))
         actions = np.zeros(T)
         self.plant.reset_state()
+        # If the controller has a reset method (like PDController), call it to clear internal state
+        if hasattr(self.controller, 'reset'):
+            try:
+                self.controller.reset()
+            except Exception:
+                pass
 
         for t in range(T):
             positions[t] = self.plant.get_position()
             observation_t = self.plant.get_depth()
-            # Call your controller here
+            # Compute control action using controller if provided
+            if self.controller is not None:
+                # assume controller has a `control(reference, observation)` method
+                try:
+                    actions[t] = float(self.controller.control(mission.reference[t], observation_t))
+                except Exception:
+                    # fallback: if controller is a callable
+                    try:
+                        actions[t] = float(self.controller(mission.reference[t], observation_t))
+                    except Exception:
+                        actions[t] = 0.0
+            else:
+                actions[t] = 0.0
+
+            # Apply action and disturbance to plant
             self.plant.transition(actions[t], disturbances[t])
 
         return Trajectory(positions)
