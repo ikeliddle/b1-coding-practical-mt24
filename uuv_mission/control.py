@@ -8,8 +8,8 @@ class PDController:
 
     u[t] = Kp * e[t] + Kd * (e[t] - e[t-1])
     """
-    Kp: float = 0.15
-    Kd: float = 0.6
+    Kp: float = 0.1
+    Kd: float = 0.8
 
     def __post_init__(self):
         self.prev_error = 0.0
