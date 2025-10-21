@@ -48,6 +48,8 @@ class Trajectory:
         
     def plot(self):
         plt.plot(self.position[:, 0], self.position[:, 1])
+        plt.xlabel('x-Position (m)')
+        plt.ylabel('y-Position (m)')
         plt.show()
 
     def plot_completed_mission(self, mission: Mission):
@@ -62,6 +64,9 @@ class Trajectory:
                          color='saddlebrown', alpha=0.3)
         plt.plot(self.position[:, 0], self.position[:, 1], label='Trajectory')
         plt.plot(mission.reference, 'r', linestyle='--', label='Reference')
+        plt.xlabel('Distance along cave (m)')
+        plt.ylabel('Depth (m)')
+        plt.title('UUV Depth Tracking: Trajectory vs Reference')
         plt.legend(loc='upper right')
         plt.show()
 
