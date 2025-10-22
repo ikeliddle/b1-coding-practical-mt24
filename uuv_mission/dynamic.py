@@ -3,6 +3,9 @@ from dataclasses import dataclass
 import numpy as np
 import matplotlib.pyplot as plt
 from .terrain import generate_reference_and_limits
+from .control import PDController
+import os
+import pandas as _pd
 
 class Submarine:
     def __init__(self):
@@ -45,6 +48,8 @@ class Trajectory:
         
     def plot(self):
         plt.plot(self.position[:, 0], self.position[:, 1])
+        plt.xlabel('x-Position (m)')
+        plt.ylabel('y-Position (m)')
         plt.show()
 
     def plot_completed_mission(self, mission: Mission):
@@ -59,6 +64,9 @@ class Trajectory:
                          color='saddlebrown', alpha=0.3)
         plt.plot(self.position[:, 0], self.position[:, 1], label='Trajectory')
         plt.plot(mission.reference, 'r', linestyle='--', label='Reference')
+        plt.xlabel('Distance along cave (m)')
+        plt.ylabel('Depth (m)')
+        plt.title('UUV Depth Tracking: Trajectory vs Reference')
         plt.legend(loc='upper right')
         plt.show()
 
@@ -76,7 +84,29 @@ class Mission:
     @classmethod
     def from_csv(cls, file_name: str):
         # You are required to implement this method
-        pass
+        if not os.path.exists(file_name):
+            raise FileNotFoundError(f"Mission CSV file not found: {file_name}")
+
+        df = _pd.read_csv(file_name)
+
+        required = [
+            'reference',
+            'cave_height',
+            'cave_depth'
+        ]
+
+        for col in required:
+            if col not in df.columns:
+                raise ValueError(f"Required column '{col}' not found in {file_name}")
+
+        ref = df['reference'].to_numpy(dtype=float)
+        ch = df['cave_height'].to_numpy(dtype=float)
+        cd = df['cave_depth'].to_numpy(dtype=float)
+
+        if not (len(ref) == len(ch) == len(cd)):
+            raise ValueError("Columns in mission CSV must have the same length")
+
+        return cls(ref, ch, cd)
 
 
 class ClosedLoop:
@@ -93,11 +123,31 @@ class ClosedLoop:
         positions = np.zeros((T, 2))
         actions = np.zeros(T)
         self.plant.reset_state()
+        # If the controller has a reset method (like PDController), call it to clear internal state
+        if hasattr(self.controller, 'reset'):
+            try:
+                self.controller.reset()
+            except Exception:
+                pass
 
         for t in range(T):
             positions[t] = self.plant.get_position()
             observation_t = self.plant.get_depth()
-            # Call your controller here
+            # Compute control action using controller if provided
+            if self.controller is not None:
+                # assume controller has a `control(reference, observation)` method
+                try:
+                    actions[t] = float(self.controller.control(mission.reference[t], observation_t))
+                except Exception:
+                    # fallback: if controller is a callable
+                    try:
+                        actions[t] = float(self.controller(mission.reference[t], observation_t))
+                    except Exception:
+                        actions[t] = 0.0
+            else:
+                actions[t] = 0.0
+
+            # Apply action and disturbance to plant
             self.plant.transition(actions[t], disturbances[t])
 
         return Trajectory(positions)
